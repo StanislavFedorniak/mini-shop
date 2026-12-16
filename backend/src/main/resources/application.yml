@@ -10,6 +10,11 @@ spring:
     hibernate:
       ddl-auto: validate
 
+server:
+  error:
+    whitelabel:
+      enabled: false
+
 management:
   endpoints:
     web:
