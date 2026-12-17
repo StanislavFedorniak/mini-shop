@@ -1,0 +1,7 @@
+app:
+  jwt:
+    secret: test-secret-test-secret-test-secret-123456
+    access-token-ttl: 15m
+  admin:
+    email: admin@test.local
+    password: admin-test-password
