@@ -10,6 +10,14 @@ spring:
     hibernate:
       ddl-auto: validate
 
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    access-token-ttl: ${JWT_TTL:15m}
+  admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}
+
 server:
   error:
     whitelabel:

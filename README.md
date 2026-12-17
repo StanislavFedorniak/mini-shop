@@ -66,6 +66,35 @@ curl http://localhost:8080/actuator/health
 
 Stop the database with `docker compose down` (add `-v` to also delete its data).
 
+## Authentication
+
+Stateless JWT (HS256). Passwords are stored as BCrypt hashes. Errors, including 401 and 403, use the RFC 9457 `application/problem+json` format.
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `/api/auth/register` | public | Create a `CUSTOMER`. Duplicate email (case-insensitive) → 409 |
+| POST | `/api/auth/login` | public | Returns `accessToken`, `tokenType`, `expiresIn` (seconds). Wrong email or password → the same 401 |
+| GET | `/api/users/me` | authenticated | Current user's id, email and role |
+
+Send the token as `Authorization: Bearer <accessToken>`.
+
+```bash
+curl -X POST localhost:8080/api/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"user@example.com","password":"password123"}'
+curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"user@example.com","password":"password123"}'
+```
+
+Validation: email format, password 8–72 characters.
+
+Environment variables (see `.env.example`):
+
+| Variable | Description |
+|---|---|
+| `JWT_SECRET` | Signing secret, at least 32 characters |
+| `JWT_TTL` | Access token lifetime, default `15m` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Admin user created on startup if missing |
+
 ## Run the tests
 
 Docker must be running: integration tests start PostgreSQL through Testcontainers and need no `.env`.
