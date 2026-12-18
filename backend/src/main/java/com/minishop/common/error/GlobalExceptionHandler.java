@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -72,6 +73,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ConflictException.class)
 	ResponseEntity<Object> handleConflict(ConflictException ex, WebRequest request) {
 		return problem(ex, HttpStatus.CONFLICT, ex.getMessage(), request);
+	}
+
+	@ExceptionHandler(OptimisticLockingFailureException.class)
+	ResponseEntity<Object> handleOptimisticLocking(OptimisticLockingFailureException ex, WebRequest request) {
+		return problem(ex, HttpStatus.CONFLICT, "Resource was modified concurrently", request);
+	}
+
+	@ExceptionHandler(PreconditionFailedException.class)
+	ResponseEntity<Object> handlePreconditionFailed(PreconditionFailedException ex, WebRequest request) {
+		return problem(ex, HttpStatus.PRECONDITION_FAILED, ex.getMessage(), request);
 	}
 
 	@ExceptionHandler(AuthenticationException.class)

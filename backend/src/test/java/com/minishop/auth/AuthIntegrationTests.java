@@ -144,16 +144,16 @@ class AuthIntegrationTests {
 		String email = uniqueEmail();
 		mvc.perform(register(email, PASSWORD)).andExpect(status().isCreated());
 
-		assertProblem(mvc.perform(get("/test/admin").header("Authorization", "Bearer " + loginToken(email, PASSWORD)))
+		assertProblem(mvc.perform(createProduct(loginToken(email, PASSWORD)))
 				.andExpect(status().isForbidden()), 403);
 	}
 
 	@Test
-	void adminEndpoint_asSeededAdmin_returns200() throws Exception {
+	void adminEndpoint_asSeededAdmin_succeeds() throws Exception {
 		String token = loginToken(adminProperties.email(), adminProperties.password());
 
-		mvc.perform(get("/test/admin").header("Authorization", "Bearer " + token))
-				.andExpect(status().isOk());
+		mvc.perform(createProduct(token))
+				.andExpect(status().isCreated());
 	}
 
 	@Test
@@ -162,6 +162,12 @@ class AuthIntegrationTests {
 
 		assertThat(users.findAll().stream()
 				.filter(u -> u.getEmail().equals(adminProperties.email())).count()).isEqualTo(1);
+	}
+
+	private static MockHttpServletRequestBuilder createProduct(String token) {
+		return post("/api/products").header("Authorization", "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"Admin check " + UUID.randomUUID() + "\",\"price\":100,\"stock\":1}");
 	}
 
 	private static MockHttpServletRequestBuilder register(String email, String password) {
