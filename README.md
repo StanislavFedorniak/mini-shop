@@ -36,26 +36,14 @@ Start the database from the repository root:
 docker compose up -d
 ```
 
-The backend reads its settings from environment variables, so load `.env` into the shell first.
-
-Bash:
+Run the backend:
 
 ```bash
-set -a; source .env; set +a
 cd backend
 ./mvnw spring-boot:run
 ```
 
-PowerShell:
-
-```powershell
-Get-Content .env | Where-Object { $_ -match '^\s*[^#\s].*=' } | ForEach-Object {
-  $name, $value = $_ -split '=', 2
-  Set-Item "env:$name" $value
-}
-cd backend
-./mvnw spring-boot:run
-```
+The backend imports `.env` from the working directory or its parent (`spring.config.import` in `application.yml`), so it works when started from `backend/` or from the repository root, including from an IDE. The file is read as a `.properties` file: plain `KEY=value` lines, no `export` and no quotes. Real environment variables take precedence over values from `.env`.
 
 Check that the app is up:
 
