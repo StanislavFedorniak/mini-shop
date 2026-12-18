@@ -64,6 +64,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
 	}
 
+	@ExceptionHandler(BadRequestException.class)
+	ResponseEntity<Object> handleBadRequest(BadRequestException ex, WebRequest request) {
+		return problem(ex, HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+	}
+
 	@ExceptionHandler(ConflictException.class)
 	ResponseEntity<Object> handleConflict(ConflictException ex, WebRequest request) {
 		return problem(ex, HttpStatus.CONFLICT, ex.getMessage(), request);
