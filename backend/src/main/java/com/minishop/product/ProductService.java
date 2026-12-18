@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.minishop.common.PageResponse;
 import com.minishop.common.error.BadRequestException;
 import com.minishop.common.error.NotFoundException;
+import com.minishop.common.error.PreconditionFailedException;
 
 @Service
 public class ProductService {
@@ -38,10 +39,43 @@ public class ProductService {
 	}
 
 	@Transactional(readOnly = true)
-	public ProductResponse get(Long id) {
+	public VersionedProduct get(Long id) {
+		return versioned(findActive(id));
+	}
+
+	@Transactional
+	public VersionedProduct create(ProductRequest request) {
+		Product product = repository.save(new Product(request.name().strip(), description(request),
+				request.price(), request.stock()));
+		return versioned(product);
+	}
+
+	@Transactional
+	public VersionedProduct update(Long id, long expectedVersion, ProductRequest request) {
+		Product product = findActive(id);
+		if (product.getVersion() != expectedVersion) {
+			throw new PreconditionFailedException("Product has been modified since it was read");
+		}
+		product.update(request.name().strip(), description(request), request.price(), request.stock());
+		return versioned(repository.saveAndFlush(product));
+	}
+
+	@Transactional
+	public void archive(Long id) {
+		findActive(id).archive();
+	}
+
+	private Product findActive(Long id) {
 		return repository.findByIdAndArchivedFalse(id)
-				.map(p -> ProductResponse.from(p, shop.currency()))
 				.orElseThrow(() -> new NotFoundException("Product not found"));
+	}
+
+	private VersionedProduct versioned(Product product) {
+		return new VersionedProduct(ProductResponse.from(product, shop.currency()), product.getVersion());
+	}
+
+	private static String description(ProductRequest request) {
+		return request.description() == null ? "" : request.description().strip();
 	}
 
 }

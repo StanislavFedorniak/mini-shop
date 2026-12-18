@@ -55,6 +55,14 @@ public class Product {
 		this.updatedAt = this.createdAt;
 	}
 
+	public void update(String name, String description, long price, int stock) {
+		this.name = name;
+		this.description = description;
+		this.price = price;
+		this.stock = stock;
+		this.updatedAt = Instant.now();
+	}
+
 	public void archive() {
 		this.archived = true;
 		this.updatedAt = Instant.now();
@@ -82,6 +90,10 @@ public class Product {
 
 	public boolean isArchived() {
 		return archived;
+	}
+
+	public long getVersion() {
+		return version;
 	}
 
 }
