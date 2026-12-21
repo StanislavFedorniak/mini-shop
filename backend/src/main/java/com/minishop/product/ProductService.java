@@ -1,6 +1,9 @@
 package com.minishop.product;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -41,6 +44,12 @@ public class ProductService {
 	@Transactional(readOnly = true)
 	public VersionedProduct get(Long id) {
 		return versioned(findActive(id));
+	}
+
+	@Transactional(readOnly = true)
+	public Map<Long, ProductSnapshot> findActiveByIds(Collection<Long> ids) {
+		return repository.findAllByIdInAndArchivedFalse(ids).stream()
+				.collect(Collectors.toMap(Product::getId, ProductSnapshot::from));
 	}
 
 	@Transactional
