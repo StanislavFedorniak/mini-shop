@@ -78,6 +78,13 @@ public class OrderService {
 		return repository.findByIdAndUserId(id, userId).map(OrderResponse::from).orElseThrow(OrderService::notFound);
 	}
 
+	@Transactional
+	public OrderResponse cancelForUser(long userId, Long id) {
+		Order order = repository.findByIdAndUserId(id, userId).orElseThrow(OrderService::notFound);
+		order.cancel();
+		return OrderResponse.from(order);
+	}
+
 	@Transactional(readOnly = true)
 	public PageResponse<AdminOrderSummaryResponse> listAll(Pageable pageable) {
 		return PageResponse.from(repository.findAllSummaries(unsorted(pageable)), AdminOrderSummaryResponse::from);

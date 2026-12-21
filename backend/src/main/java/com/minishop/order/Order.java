@@ -70,6 +70,30 @@ public class Order {
 		total = Math.addExact(total, item.getLineTotal());
 	}
 
+	public void startPayment() {
+		transitionTo(OrderStatus.PENDING_PAYMENT);
+	}
+
+	public void markPaid() {
+		transitionTo(OrderStatus.PAID);
+	}
+
+	public void markFailed() {
+		transitionTo(OrderStatus.FAILED);
+	}
+
+	public void cancel() {
+		transitionTo(OrderStatus.CANCELLED);
+	}
+
+	private void transitionTo(OrderStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new InvalidOrderTransitionException(status, target);
+		}
+		status = target;
+		updatedAt = Instant.now();
+	}
+
 	public Long getId() {
 		return id;
 	}
