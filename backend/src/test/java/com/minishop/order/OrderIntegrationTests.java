@@ -1,6 +1,7 @@
 package com.minishop.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.jayway.jsonpath.JsonPath;
 import com.minishop.TestcontainersConfiguration;
+import com.minishop.auth.AdminProperties;
 import com.minishop.product.Product;
 import com.minishop.product.ProductRepository;
 
@@ -41,6 +43,9 @@ class OrderIntegrationTests {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	AdminProperties adminProperties;
 
 	@Test
 	void create_withValidItems_returns201WithServerPricesAndTotal() throws Exception {
@@ -178,6 +183,128 @@ class OrderIntegrationTests {
 		mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body(1L, 1)))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.status").value(401));
+	}
+
+	@Test
+	void get_ownOrder_returns200WithItems() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		String token = customerToken();
+		long orderId = placeOrder(token, lamp.getId(), 2);
+
+		mvc.perform(get("/api/orders/" + orderId).header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(orderId))
+				.andExpect(jsonPath("$.status").value("NEW"))
+				.andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].productId").value(lamp.getId()))
+				.andExpect(jsonPath("$.items[0].quantity").value(2))
+				.andExpect(jsonPath("$.total").value(3998))
+				.andExpect(jsonPath("$.userId").doesNotExist());
+	}
+
+	@Test
+	void get_otherUsersOrder_returns404SameAsNonExistent() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		long orderId = placeOrder(customerToken(), lamp.getId(), 1);
+		String intruder = customerToken();
+
+		MvcResult foreign = mvc.perform(get("/api/orders/" + orderId).header("Authorization", "Bearer " + intruder))
+				.andExpect(status().isNotFound())
+				.andReturn();
+		MvcResult missing = mvc.perform(get("/api/orders/" + Long.MAX_VALUE)
+				.header("Authorization", "Bearer " + intruder))
+				.andExpect(status().isNotFound())
+				.andReturn();
+
+		assertThat(JsonPath.<String>read(foreign.getResponse().getContentAsString(), "$.detail"))
+				.isEqualTo(JsonPath.read(missing.getResponse().getContentAsString(), "$.detail"));
+		assertThat(foreign.getResponse().getContentAsString()).doesNotContain(lamp.getName());
+	}
+
+	@Test
+	void list_returnsOnlyOwnOrdersNewestFirst() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		Product desk = products.save(new Product("Desk " + uniqueTag(), "", 12999, 10));
+		String token = customerToken();
+		long first = placeOrder(token, lamp.getId(), 1);
+		long second = mvcOrderId(mvc.perform(create(token, """
+				{"items":[{"productId":%d,"quantity":1},{"productId":%d,"quantity":1}]}
+				""".formatted(lamp.getId(), desk.getId()))).andExpect(status().isCreated()).andReturn());
+		placeOrder(customerToken(), lamp.getId(), 1);
+
+		mvc.perform(get("/api/orders").param("sort", "id,asc").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.content.length()").value(2))
+				.andExpect(jsonPath("$.content[0].id").value(second))
+				.andExpect(jsonPath("$.content[0].itemCount").value(2))
+				.andExpect(jsonPath("$.content[0].total").value(1999 + 12999))
+				.andExpect(jsonPath("$.content[0].items").doesNotExist())
+				.andExpect(jsonPath("$.content[1].id").value(first))
+				.andExpect(jsonPath("$.content[1].itemCount").value(1));
+	}
+
+	@Test
+	void adminList_includesOrdersOfAllUsers() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		long a = placeOrder(customerToken(), lamp.getId(), 1);
+		long b = placeOrder(customerToken(), lamp.getId(), 2);
+
+		mvc.perform(get("/api/admin/orders").param("size", "50").header("Authorization", "Bearer " + adminToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value(b))
+				.andExpect(jsonPath("$.content[1].id").value(a))
+				.andExpect(jsonPath("$.content[0].userId").isNumber())
+				.andExpect(jsonPath("$.content[1].userId").isNumber());
+	}
+
+	@Test
+	void adminGet_anyOrder_returns200WithOwner() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		long orderId = placeOrder(customerToken(), lamp.getId(), 3);
+
+		mvc.perform(get("/api/admin/orders/" + orderId).header("Authorization", "Bearer " + adminToken()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(orderId))
+				.andExpect(jsonPath("$.userId").isNumber())
+				.andExpect(jsonPath("$.items[0].quantity").value(3))
+				.andExpect(jsonPath("$.total").value(5997));
+	}
+
+	@Test
+	void adminEndpoints_asCustomer_return403() throws Exception {
+		String token = customerToken();
+
+		mvc.perform(get("/api/admin/orders").header("Authorization", "Bearer " + token))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403));
+		mvc.perform(get("/api/admin/orders/1").header("Authorization", "Bearer " + token))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void list_withoutToken_returns401() throws Exception {
+		mvc.perform(get("/api/orders"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401));
+	}
+
+	private long placeOrder(String token, Long productId, int quantity) throws Exception {
+		return mvcOrderId(mvc.perform(create(token, body(productId, quantity)))
+				.andExpect(status().isCreated()).andReturn());
+	}
+
+	private static long mvcOrderId(MvcResult result) throws Exception {
+		return JsonPath.<Integer>read(result.getResponse().getContentAsString(), "$.id").longValue();
+	}
+
+	private String adminToken() throws Exception {
+		String credentials = "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(adminProperties.email(),
+				adminProperties.password());
+		MvcResult result = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+				.content(credentials))
+				.andExpect(status().isOk()).andReturn();
+		return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
 	}
 
 	private static MockHttpServletRequestBuilder create(String token, String body) {
