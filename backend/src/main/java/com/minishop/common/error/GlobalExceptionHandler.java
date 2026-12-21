@@ -35,9 +35,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final String TYPE_PREFIX = "urn:problem-type:";
 
-	record FieldViolation(String field, String message) {
-	}
-
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -58,6 +55,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 								e.getDefaultMessage())))
 				.toList();
 		return validationResponse(ex, errors, headers, status, request);
+	}
+
+	@ExceptionHandler(ValidationException.class)
+	ResponseEntity<Object> handleValidation(ValidationException ex, WebRequest request) {
+		return validationResponse(ex, ex.getViolations(), new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
 	}
 
 	@ExceptionHandler(NotFoundException.class)
