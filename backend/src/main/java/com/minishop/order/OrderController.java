@@ -47,4 +47,9 @@ public class OrderController {
 		return service.getForUser(Long.parseLong(jwt.getSubject()), id);
 	}
 
+	@PostMapping("/{id}/cancel")
+	public OrderResponse cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+		return service.cancelForUser(Long.parseLong(jwt.getSubject()), id);
+	}
+
 }

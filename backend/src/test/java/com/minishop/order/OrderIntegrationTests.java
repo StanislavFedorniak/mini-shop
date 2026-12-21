@@ -289,6 +289,77 @@ class OrderIntegrationTests {
 				.andExpect(jsonPath("$.status").value(401));
 	}
 
+	@Test
+	void cancel_ownNewOrder_returns200AndKeepsRecordCancelled() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		String token = customerToken();
+		long orderId = placeOrder(token, lamp.getId(), 2);
+
+		mvc.perform(cancel(token, orderId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(orderId))
+				.andExpect(jsonPath("$.status").value("CANCELLED"))
+				.andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.total").value(3998));
+
+		var row = jdbc.queryForMap("SELECT status, updated_at > created_at AS touched FROM orders WHERE id = ?",
+				orderId);
+		assertThat(row).containsEntry("status", "CANCELLED").containsEntry("touched", true);
+		assertThat(products.findById(lamp.getId())).get().extracting(Product::getStock).isEqualTo(10);
+	}
+
+	@Test
+	void cancel_twice_returns409() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		String token = customerToken();
+		long orderId = placeOrder(token, lamp.getId(), 1);
+
+		mvc.perform(cancel(token, orderId)).andExpect(status().isOk());
+		mvc.perform(cancel(token, orderId))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.detail").isNotEmpty());
+	}
+
+	@Test
+	void cancel_paidOrder_returns409AndKeepsPaid() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		String token = customerToken();
+		long orderId = placeOrder(token, lamp.getId(), 1);
+		jdbc.update("UPDATE orders SET status = 'PAID' WHERE id = ?", orderId);
+
+		mvc.perform(cancel(token, orderId))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409));
+
+		assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+				.isEqualTo("PAID");
+	}
+
+	@Test
+	void cancel_otherUsersOrder_returns404AndKeepsStatus() throws Exception {
+		Product lamp = products.save(new Product("Lamp " + uniqueTag(), "", 1999, 10));
+		long orderId = placeOrder(customerToken(), lamp.getId(), 1);
+
+		mvc.perform(cancel(customerToken(), orderId))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404));
+
+		assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+				.isEqualTo("NEW");
+	}
+
+	@Test
+	void cancel_withoutToken_returns401() throws Exception {
+		mvc.perform(post("/api/orders/1/cancel"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401));
+	}
+
+	private static MockHttpServletRequestBuilder cancel(String token, long orderId) {
+		return post("/api/orders/" + orderId + "/cancel").header("Authorization", "Bearer " + token);
+	}
+
 	private long placeOrder(String token, Long productId, int quantity) throws Exception {
 		return mvcOrderId(mvc.perform(create(token, body(productId, quantity)))
 				.andExpect(status().isCreated()).andReturn());
