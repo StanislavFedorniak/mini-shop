@@ -6,11 +6,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.minishop.common.PageResponse;
 import com.minishop.common.error.ConflictException;
 import com.minishop.common.error.FieldViolation;
+import com.minishop.common.error.NotFoundException;
 import com.minishop.common.error.ValidationException;
 import com.minishop.product.ProductService;
 import com.minishop.product.ProductSnapshot;
@@ -61,6 +65,35 @@ public class OrderService {
 			order.addItem(product.id(), product.name(), product.price(), item.quantity());
 		}
 		return OrderResponse.from(repository.save(order));
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<OrderSummaryResponse> listForUser(long userId, Pageable pageable) {
+		return PageResponse.from(repository.findSummariesByUserId(userId, unsorted(pageable)),
+				OrderSummaryResponse::from);
+	}
+
+	@Transactional(readOnly = true)
+	public OrderResponse getForUser(long userId, Long id) {
+		return repository.findByIdAndUserId(id, userId).map(OrderResponse::from).orElseThrow(OrderService::notFound);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<AdminOrderSummaryResponse> listAll(Pageable pageable) {
+		return PageResponse.from(repository.findAllSummaries(unsorted(pageable)), AdminOrderSummaryResponse::from);
+	}
+
+	@Transactional(readOnly = true)
+	public AdminOrderResponse getAny(Long id) {
+		return repository.findWithItemsById(id).map(AdminOrderResponse::from).orElseThrow(OrderService::notFound);
+	}
+
+	private static Pageable unsorted(Pageable pageable) {
+		return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+	}
+
+	private static NotFoundException notFound() {
+		return new NotFoundException("Order not found");
 	}
 
 }
