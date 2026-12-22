@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.minishop.order.OrderPaymentCanceller;
 import com.minishop.order.OrderService;
 import com.minishop.order.PayableOrder;
 import com.minishop.payment.gateway.CheckoutLineItem;
@@ -15,7 +16,7 @@ import com.minishop.payment.gateway.CheckoutSession;
 import com.minishop.payment.gateway.PaymentGateway;
 
 @Service
-public class PaymentService {
+public class PaymentService implements OrderPaymentCanceller {
 
 	private static final Duration MIN_REMAINING_LIFETIME = Duration.ofMinutes(1);
 
@@ -55,6 +56,15 @@ public class PaymentService {
 				"checkout-order-" + order.id() + "-attempt-" + attempt));
 		Payment payment = repository.saveAndFlush(new Payment(order.id(), order.total(), order.currency(), session));
 		return new PaymentStart(order.id(), PaymentResponse.from(payment), true);
+	}
+
+	@Override
+	@Transactional
+	public void cancelOpenPayment(long orderId) {
+		repository.findByOrderIdAndStatus(orderId, PaymentStatus.OPEN).ifPresent(payment -> {
+			gateway.expireCheckoutSession(payment.getProviderSessionId());
+			payment.markExpired();
+		});
 	}
 
 }

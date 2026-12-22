@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -29,10 +30,14 @@ public class OrderService {
 
 	private final ShopProperties shop;
 
-	public OrderService(OrderRepository repository, ProductService productService, ShopProperties shop) {
+	private final ObjectProvider<OrderPaymentCanceller> paymentCanceller;
+
+	public OrderService(OrderRepository repository, ProductService productService, ShopProperties shop,
+			ObjectProvider<OrderPaymentCanceller> paymentCanceller) {
 		this.repository = repository;
 		this.productService = productService;
 		this.shop = shop;
+		this.paymentCanceller = paymentCanceller;
 	}
 
 	@Transactional
@@ -81,7 +86,11 @@ public class OrderService {
 	@Transactional
 	public OrderResponse cancelForUser(long userId, Long id) {
 		Order order = repository.findByIdAndUserId(id, userId).orElseThrow(OrderService::notFound);
+		boolean awaitingPayment = order.getStatus() == OrderStatus.PENDING_PAYMENT;
 		order.cancel();
+		if (awaitingPayment) {
+			paymentCanceller.getObject().cancelOpenPayment(order.getId());
+		}
 		return OrderResponse.from(order);
 	}
 

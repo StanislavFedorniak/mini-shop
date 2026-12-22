@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -37,6 +39,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.minishop.TestcontainersConfiguration;
 import com.minishop.payment.gateway.CheckoutRequest;
 import com.minishop.payment.gateway.CheckoutSession;
+import com.minishop.payment.gateway.CheckoutSessionCompletedException;
 import com.minishop.payment.gateway.PaymentGateway;
 import com.minishop.payment.gateway.PaymentProvider;
 import com.minishop.payment.gateway.PaymentProviderException;
@@ -213,6 +216,39 @@ class PaymentIntegrationTests {
 		mvc.perform(post("/api/orders/1/payments"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.status").value(401));
+	}
+
+	@Test
+	void cancel_pendingOrder_expiresSessionAndCancels() throws Exception {
+		String token = customerToken();
+		long orderId = placeOrder(token, 1);
+		mvc.perform(startPayment(token, orderId)).andExpect(status().isCreated());
+		String session = jdbc.queryForObject("SELECT provider_session_id FROM payments WHERE order_id = ?",
+				String.class, orderId);
+
+		mvc.perform(post("/api/orders/" + orderId + "/cancel").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("CANCELLED"));
+
+		verify(gateway).expireCheckoutSession(session);
+		assertThat(jdbc.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+				.isEqualTo("EXPIRED");
+	}
+
+	@Test
+	void cancel_pendingOrder_whenSessionCompleted_returns409AndStaysPending() throws Exception {
+		String token = customerToken();
+		long orderId = placeOrder(token, 1);
+		mvc.perform(startPayment(token, orderId)).andExpect(status().isCreated());
+		doThrow(new CheckoutSessionCompletedException()).when(gateway).expireCheckoutSession(anyString());
+
+		mvc.perform(post("/api/orders/" + orderId + "/cancel").header("Authorization", "Bearer " + token))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409));
+
+		assertThat(orderStatus(orderId)).isEqualTo("PENDING_PAYMENT");
+		assertThat(jdbc.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, orderId))
+				.isEqualTo("OPEN");
 	}
 
 	private static MockHttpServletRequestBuilder startPayment(String token, long orderId) {
