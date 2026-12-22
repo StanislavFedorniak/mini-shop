@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.minishop.order.OrderService;
 import com.minishop.order.PaymentConfirmation;
 import com.minishop.payment.gateway.PaymentEvent;
+import com.minishop.payment.gateway.PaymentGateway;
 
 @Service
 public class PaymentWebhookService {
@@ -23,11 +24,14 @@ public class PaymentWebhookService {
 
 	private final OrderService orderService;
 
+	private final PaymentGateway gateway;
+
 	public PaymentWebhookService(ProcessedWebhookEventRepository events, PaymentRepository payments,
-			OrderService orderService) {
+			OrderService orderService, PaymentGateway gateway) {
 		this.events = events;
 		this.payments = payments;
 		this.orderService = orderService;
+		this.gateway = gateway;
 	}
 
 	@Transactional
@@ -69,8 +73,9 @@ public class PaymentWebhookService {
 				log.info("Order {} paid by payment {}", payment.getOrderId(), payment.getId());
 			}
 			case OUT_OF_STOCK -> {
-				payment.markPaid();
-				log.error("Order {} failed: stock ran out before payment {} was confirmed, refund required",
+				gateway.refundCheckoutSession(payment.getProviderSessionId(), "refund-payment-" + payment.getId());
+				payment.markRefunded();
+				log.warn("Order {} failed: stock ran out before payment {} was confirmed, payment refunded",
 						payment.getOrderId(), payment.getId());
 			}
 			case NOT_PENDING -> log.warn("Payment {} succeeded but order {} is not awaiting payment",

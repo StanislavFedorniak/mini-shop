@@ -12,6 +12,7 @@ import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
+import com.stripe.param.RefundCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import com.stripe.param.checkout.SessionCreateParams.LineItem.PriceData;
@@ -84,6 +85,25 @@ class StripePaymentGateway implements PaymentGateway {
 		}
 		catch (StripeException ex) {
 			log.warn("Stripe checkout session {} expire failed: status={}, code={}, requestId={}", sessionId,
+					ex.getStatusCode(), ex.getCode(), ex.getRequestId());
+			throw new PaymentProviderException();
+		}
+	}
+
+	@Override
+	public void refundCheckoutSession(String sessionId, String idempotencyKey) {
+		try {
+			String paymentIntent = client.v1().checkout().sessions().retrieve(sessionId).getPaymentIntent();
+			if (paymentIntent == null) {
+				log.warn("Stripe checkout session {} has no payment intent to refund", sessionId);
+				throw new PaymentProviderException();
+			}
+			RequestOptions options = RequestOptions.builder().setIdempotencyKey(idempotencyKey).build();
+			client.v1().refunds().create(RefundCreateParams.builder().setPaymentIntent(paymentIntent).build(),
+					options);
+		}
+		catch (StripeException ex) {
+			log.warn("Stripe refund for checkout session {} failed: status={}, code={}, requestId={}", sessionId,
 					ex.getStatusCode(), ex.getCode(), ex.getRequestId());
 			throw new PaymentProviderException();
 		}

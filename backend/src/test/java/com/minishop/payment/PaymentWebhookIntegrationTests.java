@@ -2,6 +2,10 @@ package com.minishop.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,6 +39,7 @@ import com.minishop.TestcontainersConfiguration;
 import com.minishop.payment.gateway.CheckoutSession;
 import com.minishop.payment.gateway.PaymentGateway;
 import com.minishop.payment.gateway.PaymentProvider;
+import com.minishop.payment.gateway.PaymentProviderException;
 import com.minishop.product.Product;
 import com.minishop.product.ProductRepository;
 import com.stripe.Stripe;
@@ -171,6 +176,41 @@ class PaymentWebhookIntegrationTests {
 
 		assertThat(orderStatus(order.id())).isEqualTo("FAILED");
 		assertThat(paymentStatus(order.id())).isEqualTo("EXPIRED");
+	}
+
+	@Test
+	void webhook_whenStockRanOut_refundsPaymentAndFailsOrder() throws Exception {
+		PendingOrder order = pendingOrder(10, 3);
+		jdbc.update("UPDATE products SET stock = 2 WHERE id = ?", order.productId());
+
+		mvc.perform(signed(event("checkout.session.completed", order.sessionId(), "paid")))
+				.andExpect(status().isOk());
+
+		long paymentId = jdbc.queryForObject("SELECT id FROM payments WHERE order_id = ?", Long.class, order.id());
+		verify(gateway).refundCheckoutSession(order.sessionId(), "refund-payment-" + paymentId);
+		assertThat(orderStatus(order.id())).isEqualTo("FAILED");
+		assertThat(paymentStatus(order.id())).isEqualTo("REFUNDED");
+		assertThat(stock(order.productId())).isEqualTo(2);
+	}
+
+	@Test
+	void webhook_whenRefundFails_returns502AndEventCanBeRetried() throws Exception {
+		PendingOrder order = pendingOrder(10, 3);
+		jdbc.update("UPDATE products SET stock = 2 WHERE id = ?", order.productId());
+		String payload = event("checkout.session.completed", order.sessionId(), "paid");
+		doThrow(new PaymentProviderException()).when(gateway).refundCheckoutSession(anyString(), anyString());
+
+		mvc.perform(signed(payload)).andExpect(status().isBadGateway());
+
+		assertThat(orderStatus(order.id())).isEqualTo("PENDING_PAYMENT");
+		assertThat(paymentStatus(order.id())).isEqualTo("OPEN");
+		assertThat(processedEvents(eventId(payload))).isZero();
+
+		doNothing().when(gateway).refundCheckoutSession(anyString(), anyString());
+		mvc.perform(signed(payload)).andExpect(status().isOk());
+
+		assertThat(orderStatus(order.id())).isEqualTo("FAILED");
+		assertThat(paymentStatus(order.id())).isEqualTo("REFUNDED");
 	}
 
 	@Test

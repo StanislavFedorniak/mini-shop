@@ -95,6 +95,10 @@ public class Payment {
 		closeAs(PaymentStatus.FAILED);
 	}
 
+	void markRefunded() {
+		closeAs(PaymentStatus.REFUNDED);
+	}
+
 	private void closeAs(PaymentStatus target) {
 		if (status != PaymentStatus.OPEN) {
 			throw new IllegalStateException("Only an open payment can become " + target + ", was " + status);
