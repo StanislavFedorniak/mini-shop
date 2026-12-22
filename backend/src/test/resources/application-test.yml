@@ -7,3 +7,4 @@ app:
     password: admin-test-password
   stripe:
     secret-key: sk_test_dummy
+    webhook-secret: whsec_test_secret

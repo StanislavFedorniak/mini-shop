@@ -63,6 +63,17 @@ public class Product {
 		this.updatedAt = Instant.now();
 	}
 
+	public void decreaseStock(int quantity) {
+		if (quantity <= 0) {
+			throw new IllegalArgumentException("Quantity must be positive, was " + quantity);
+		}
+		if (quantity > stock) {
+			throw new IllegalStateException("Insufficient stock for product " + id);
+		}
+		this.stock -= quantity;
+		this.updatedAt = Instant.now();
+	}
+
 	public void archive() {
 		this.archived = true;
 		this.updatedAt = Instant.now();

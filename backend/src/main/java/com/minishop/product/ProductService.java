@@ -1,6 +1,7 @@
 package com.minishop.product;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -67,6 +68,17 @@ public class ProductService {
 		}
 		product.update(request.name().strip(), description(request), request.price(), request.stock());
 		return versioned(repository.saveAndFlush(product));
+	}
+
+	@Transactional
+	public boolean decreaseStock(Map<Long, Integer> quantities) {
+		List<Product> locked = repository.findAllByIdForUpdate(quantities.keySet());
+		if (locked.size() != quantities.size()
+				|| locked.stream().anyMatch(p -> quantities.get(p.getId()) > p.getStock())) {
+			return false;
+		}
+		locked.forEach(p -> p.decreaseStock(quantities.get(p.getId())));
+		return true;
 	}
 
 	@Transactional
