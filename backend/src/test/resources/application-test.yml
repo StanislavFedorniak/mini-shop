@@ -5,3 +5,5 @@ app:
   admin:
     email: admin@test.local
     password: admin-test-password
+  stripe:
+    secret-key: sk_test_dummy
