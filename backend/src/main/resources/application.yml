@@ -28,6 +28,10 @@ app:
     password: ${ADMIN_PASSWORD}
   shop:
     currency: ${SHOP_CURRENCY:USD}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY}
+    success-url: ${STRIPE_SUCCESS_URL:http://localhost:8080/payment/success?session_id={CHECKOUT_SESSION_ID}}
+    cancel-url: ${STRIPE_CANCEL_URL:http://localhost:8080/payment/cancel}
 
 server:
   error:

@@ -87,6 +87,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(ex, HttpStatus.PRECONDITION_FAILED, ex.getMessage(), request);
 	}
 
+	@ExceptionHandler(BadGatewayException.class)
+	ResponseEntity<Object> handleBadGateway(BadGatewayException ex, WebRequest request) {
+		return problem(ex, HttpStatus.BAD_GATEWAY, ex.getMessage(), request);
+	}
+
 	@ExceptionHandler(AuthenticationException.class)
 	ResponseEntity<Object> handleAuthentication(AuthenticationException ex, WebRequest request) {
 		HttpHeaders headers = new HttpHeaders();

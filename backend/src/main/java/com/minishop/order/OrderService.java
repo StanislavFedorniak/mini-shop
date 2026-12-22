@@ -85,6 +85,28 @@ public class OrderService {
 		return OrderResponse.from(order);
 	}
 
+	@Transactional
+	public PayableOrder beginPaymentForUser(long userId, Long id) {
+		Order order = repository.findByIdAndUserId(id, userId).orElseThrow(OrderService::notFound);
+		boolean resumed = order.getStatus() == OrderStatus.PENDING_PAYMENT;
+		if (!resumed) {
+			order.startPayment();
+		}
+		Map<Long, ProductSnapshot> products = productService.findActiveByIds(
+				order.getItems().stream().map(OrderItem::getProductId).toList());
+		for (OrderItem item : order.getItems()) {
+			ProductSnapshot product = products.get(item.getProductId());
+			if (product == null) {
+				throw new ConflictException("Product " + item.getProductId() + " is no longer available");
+			}
+			if (item.getQuantity() > product.stock()) {
+				throw new ConflictException("Insufficient stock for product " + product.id());
+			}
+		}
+		repository.flush();
+		return PayableOrder.from(order, resumed);
+	}
+
 	@Transactional(readOnly = true)
 	public PageResponse<AdminOrderSummaryResponse> listAll(Pageable pageable) {
 		return PageResponse.from(repository.findAllSummaries(unsorted(pageable)), AdminOrderSummaryResponse::from);
