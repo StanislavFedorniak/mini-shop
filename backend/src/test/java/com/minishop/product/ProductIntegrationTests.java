@@ -79,6 +79,19 @@ class ProductIntegrationTests {
 	}
 
 	@Test
+	void list_withoutPagingParameters_usesConfiguredSizeAndSortsById() throws Exception {
+		String tag = uniqueTag();
+		products.save(new Product(tag + " B", "", 200, 1));
+		products.save(new Product(tag + " A", "", 100, 1));
+
+		mvc.perform(get("/api/products").param("search", tag))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.size").value(20))
+				.andExpect(jsonPath("$.content[0].name").value(tag + " B"))
+				.andExpect(jsonPath("$.content[1].name").value(tag + " A"));
+	}
+
+	@Test
 	void list_whenSizeExceedsMax_clampsToMax() throws Exception {
 		mvc.perform(get("/api/products").param("size", "1000"))
 				.andExpect(status().isOk())

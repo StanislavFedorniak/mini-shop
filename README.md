@@ -170,7 +170,7 @@ docker-compose.yml  PostgreSQL and, with the "app" profile, the backend
 
 ## API
 
-Requests and responses are JSON. Lists accept `page` (from 0) and `size` (default 10 for products and 20 for orders, at most 50) and return `content`, `page`, `size`, `totalElements` and `totalPages`.
+Requests and responses are JSON. Lists accept `page` (from 0) and `size` (default 20, at most 50) and return `content`, `page`, `size`, `totalElements` and `totalPages`.
 
 ### Authentication
 
