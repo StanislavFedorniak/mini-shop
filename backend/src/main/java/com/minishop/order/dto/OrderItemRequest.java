@@ -1,4 +1,4 @@
-package com.minishop.order;
+package com.minishop.order.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
