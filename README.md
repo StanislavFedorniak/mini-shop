@@ -11,14 +11,14 @@ A small Web API in Java for an online shop: users browse products, place orders 
 ```
 backend/            Spring Boot application (Maven)
 frontend/           optional web client
-docker-compose.yml  PostgreSQL for local development
+docker-compose.yml  PostgreSQL and, with the "app" profile, the backend
 .env.example        template for local configuration
 ```
 
 ## Prerequisites
 
-* JDK 25
-* Docker (PostgreSQL for local run, Testcontainers for tests)
+* Docker (PostgreSQL, Testcontainers for tests, optionally the backend itself)
+* JDK 25 (not needed to only [run everything in Docker](#run-everything-in-docker))
 
 ## Configuration
 
@@ -53,6 +53,23 @@ curl http://localhost:8080/actuator/health
 ```
 
 Stop the database with `docker compose down` (add `-v` to also delete its data).
+
+## Run everything in Docker
+
+The backend service is behind the `app` profile, so a plain `docker compose up` starts only the database. To build and start both from the repository root:
+
+```bash
+docker compose --profile app up -d --build
+```
+
+The API is available on the same `http://localhost:8080`; stop a locally running backend first, as it uses the same port. Configuration comes from the same `.env`, except that the datasource is derived from the `POSTGRES_*` variables and `DB_*` values are ignored.
+
+View the logs and stop everything:
+
+```bash
+docker compose logs -f backend
+docker compose --profile app down
+```
 
 ## Authentication
 
