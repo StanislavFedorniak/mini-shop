@@ -4,7 +4,7 @@ import java.net.URI;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -40,7 +40,7 @@ public class ProductController {
 
 	@GetMapping
 	public PageResponse<ProductResponse> list(@RequestParam(required = false) String search,
-			@PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+			@SortDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
 		return service.list(search, pageable);
 	}
 
