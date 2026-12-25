@@ -1,4 +1,4 @@
-package com.minishop.order;
+package com.minishop.order.dto;
 
 import java.util.List;
 
