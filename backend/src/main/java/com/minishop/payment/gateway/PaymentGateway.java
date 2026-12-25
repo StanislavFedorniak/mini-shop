@@ -6,4 +6,6 @@ public interface PaymentGateway {
 
 	void expireCheckoutSession(String sessionId);
 
+	void refundCheckoutSession(String sessionId, String idempotencyKey);
+
 }

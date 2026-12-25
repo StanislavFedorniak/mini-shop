@@ -79,11 +79,31 @@ public class Payment {
 		return status == PaymentStatus.OPEN && expiresAt.isAfter(moment);
 	}
 
+	boolean isOpen() {
+		return status == PaymentStatus.OPEN;
+	}
+
 	void markExpired() {
+		closeAs(PaymentStatus.EXPIRED);
+	}
+
+	void markPaid() {
+		closeAs(PaymentStatus.PAID);
+	}
+
+	void markFailed() {
+		closeAs(PaymentStatus.FAILED);
+	}
+
+	void markRefunded() {
+		closeAs(PaymentStatus.REFUNDED);
+	}
+
+	private void closeAs(PaymentStatus target) {
 		if (status != PaymentStatus.OPEN) {
-			throw new IllegalStateException("Only an open payment can expire, was " + status);
+			throw new IllegalStateException("Only an open payment can become " + target + ", was " + status);
 		}
-		status = PaymentStatus.EXPIRED;
+		status = target;
 		updatedAt = Instant.now();
 	}
 

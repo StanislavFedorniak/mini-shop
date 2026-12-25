@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageRequest;
@@ -114,6 +115,32 @@ public class OrderService {
 		}
 		repository.flush();
 		return PayableOrder.from(order, resumed);
+	}
+
+	@Transactional
+	public PaymentConfirmation confirmPayment(long orderId) {
+		Order order = repository.findWithItemsById(orderId).orElseThrow(OrderService::notFound);
+		if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+			return PaymentConfirmation.NOT_PENDING;
+		}
+		Map<Long, Integer> quantities = order.getItems().stream()
+				.collect(Collectors.toMap(OrderItem::getProductId, OrderItem::getQuantity));
+		if (!productService.decreaseStock(quantities)) {
+			order.markFailed();
+			return PaymentConfirmation.OUT_OF_STOCK;
+		}
+		order.markPaid();
+		return PaymentConfirmation.PAID;
+	}
+
+	@Transactional
+	public boolean failPayment(long orderId) {
+		Order order = repository.findById(orderId).orElseThrow(OrderService::notFound);
+		if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+			return false;
+		}
+		order.markFailed();
+		return true;
 	}
 
 	@Transactional(readOnly = true)
