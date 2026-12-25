@@ -1,7 +1,6 @@
 # Mini Shop API _(mini-shop)_
 
 [![CI](https://github.com/StanislavFedorniak/mini-shop/actions/workflows/ci.yml/badge.svg)](https://github.com/StanislavFedorniak/mini-shop/actions/workflows/ci.yml)
-[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
 
 Online shop Web API: product catalog, orders and Stripe Checkout payments in test mode.
 
@@ -101,6 +100,8 @@ The backend looks for `.env` in the working directory and its parent, so it can 
 
 ### Make requests
 
+The easiest way is Swagger UI at <http://localhost:8080/swagger-ui.html>: call `POST /api/auth/login`, copy `accessToken` from the response and paste it into **Authorize**. The same with curl:
+
 ```bash
 curl http://localhost:8080/actuator/health
 
@@ -118,10 +119,24 @@ curl -X POST http://localhost:8080/api/orders -H "Authorization: Bearer $TOKEN" 
   -H 'Content-Type: application/json' -d '{"items":[{"productId":1,"quantity":2}]}'
 ```
 
+To manage products and see all orders, log in as the admin with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"<ADMIN_EMAIL>","password":"<ADMIN_PASSWORD>"}'
+
+ADMIN_TOKEN='<accessToken from the login response>'
+
+curl http://localhost:8080/api/admin/orders -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+Tokens expire after 15 minutes by default; log in again to get a new one.
+
 ### Pay for an order
 
-1. Put your test mode key into `STRIPE_SECRET_KEY`, and the output of `stripe listen --print-secret` into `STRIPE_WEBHOOK_SECRET`. Restart the backend.
-2. Forward Stripe events to the backend:
+1. Copy the secret key (`sk_test_...`) from the [API keys](https://dashboard.stripe.com/test/apikeys) page of your Stripe account in test mode into `STRIPE_SECRET_KEY`.
+2. Connect the Stripe CLI to the same account with `stripe login`, and put the output of `stripe listen --print-secret` into `STRIPE_WEBHOOK_SECRET`. Restart the backend; in Docker, repeat the `up` command so that the container gets the new values.
+3. Forward Stripe events to the backend:
 
    ```bash
    stripe listen \
@@ -129,13 +144,15 @@ curl -X POST http://localhost:8080/api/orders -H "Authorization: Bearer $TOKEN" 
      --forward-to localhost:8080/api/payments/stripe/webhook
    ```
 
-3. Start the payment and open the returned `paymentUrl`:
+4. Start the payment and open the returned `paymentUrl`:
 
    ```bash
    curl -X POST http://localhost:8080/api/orders/1/payments -H "Authorization: Bearer $TOKEN"
    ```
 
-4. Pay with the [test card](https://docs.stripe.com/testing) `4242 4242 4242 4242`, any future expiry date and any CVC. There is no web client yet, so the page Stripe redirects to does not exist; check the order through the API instead. Its status becomes `PAID`.
+5. Pay with the [test card](https://docs.stripe.com/testing) `4242 4242 4242 4242`, any future expiry date and any CVC. There is no web client yet, so the page Stripe redirects to does not exist; check the order through the API instead. Its status becomes `PAID`.
+
+To see a declined payment, use the card `4000 0000 0000 0002`. Stripe lets the customer try another card on the same page, so the order stays `PENDING_PAYMENT`. It becomes `FAILED` if the payment session expires.
 
 ## Testing
 
@@ -148,11 +165,14 @@ cd backend
 
 CI runs the same command on every pull request and on pushes to `main`. The tests cover:
 
-- **Access control:** 401 without a valid token, 403 for customers on admin endpoints, 404 for another customer's order.
-- **Products:** search, paging, validation, concurrent edits, archiving.
-- **Orders:** server-side prices, validation errors, insufficient stock, allowed status transitions.
-- **Payments:** session reuse and retry, provider failures, cancellation.
-- **Webhooks:** invalid signature, duplicated events, failed and expired payments, refund when stock has run out.
+- **Access control** (`AuthIntegrationTests`, `ProductIntegrationTests`, `OrderIntegrationTests`): 401 without a valid token, 403 for customers on admin endpoints, 404 for another customer's order.
+- **Products** (`ProductIntegrationTests`, `ProductTest`): search, paging, validation, concurrent edits, archiving.
+- **Orders** (`OrderIntegrationTests`, `OrderTest`): server-side prices, validation errors, insufficient stock, allowed status transitions.
+- **Payments** (`PaymentIntegrationTests`): session reuse and retry, provider failures, cancellation.
+- **Webhooks** (`PaymentWebhookIntegrationTests`): invalid signature, duplicated events, failed and expired payments, refund when stock has run out.
+- **Errors and API docs** (`GlobalExceptionHandlerTests`, `OpenApiIntegrationTests`): common error format, documented access rules and responses.
+
+Run a single class with `./mvnw test -Dtest=OrderIntegrationTests`.
 
 ## Project structure
 
@@ -163,12 +183,14 @@ backend/            Spring Boot application, packaged by feature
   product/          catalog and stock
   order/            orders and their status transitions
   payment/          payments, webhooks, Stripe adapter behind PaymentGateway
-  common/           error handling, paging
+  common/           error handling, paging, OpenAPI setup
 docker-compose.yml  PostgreSQL and, with the "app" profile, the backend
 .env.example        template for local configuration
 ```
 
 ## API
+
+The running backend serves the full reference with request and response schemas: [Swagger UI](http://localhost:8080/swagger-ui.html) and the OpenAPI document at [`/v3/api-docs`](http://localhost:8080/v3/api-docs). Both are public. Below is an overview.
 
 Requests and responses are JSON. Lists accept `page` (from 0) and `size` (default 20, at most 50) and return `content`, `page`, `size`, `totalElements` and `totalPages`.
 

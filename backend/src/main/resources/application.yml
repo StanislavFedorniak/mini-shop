@@ -34,6 +34,12 @@ app:
     success-url: ${STRIPE_SUCCESS_URL:http://localhost:8080/payment/success?session_id={CHECKOUT_SESSION_ID}}
     cancel-url: ${STRIPE_CANCEL_URL:http://localhost:8080/payment/cancel}
 
+springdoc:
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+  swagger-ui:
+    tags-sorter: alpha
+
 server:
   error:
     whitelabel:
