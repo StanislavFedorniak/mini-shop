@@ -12,7 +12,7 @@
 	<artifactId>backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>backend</name>
-	<description>Mini Shop API</description>
+	<description>Online shop Web API: product catalog, orders and Stripe Checkout payments in test mode.</description>
 	<properties>
 		<java.version>25</java.version>
 		<stripe-java.version>35.0.0</stripe-java.version>
