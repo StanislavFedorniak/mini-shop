@@ -14,6 +14,7 @@ import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
+import com.stripe.param.checkout.SessionCreateParams.AdaptivePricing;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import com.stripe.param.checkout.SessionCreateParams.LineItem.PriceData;
 import com.stripe.param.checkout.SessionCreateParams.LineItem.PriceData.ProductData;
@@ -40,6 +41,7 @@ class StripePaymentGateway implements PaymentGateway {
 				.setMode(SessionCreateParams.Mode.PAYMENT)
 				.setSuccessUrl(properties.successUrl())
 				.setCancelUrl(properties.cancelUrl())
+				.setAdaptivePricing(AdaptivePricing.builder().setEnabled(false).build())
 				.setClientReferenceId(orderId)
 				.putMetadata("orderId", orderId);
 		for (CheckoutLineItem item : request.items()) {
